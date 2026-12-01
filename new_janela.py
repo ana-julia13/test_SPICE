@@ -29,11 +29,6 @@ def sep(a, Ra, b, Rb):  # pixels entre os limbos de a e b, vistos da JUICE
     th = np.arccos(np.clip((pa * pb).sum(1) / (da * db), -1, 1))
     return (th - np.arcsin(Rb / db) - np.arcsin(Ra / da)) / IFOV
 
-def painel_janela(a, mj):  # faixa verde com as janelas, igual nas duas figuras
-    a.fill_between(datas, 0, 1, where=mj, color="tab:green", lw=0)
-    a.set_yticks([.5], [f"JANELA (≥ {DUR_MIN // 60} min)"], fontsize=8); a.set_ylim(0, 1); a.set_xlim(datas[0], datas[-1])
-    a.xaxis.set_major_formatter(mdates.ConciseDateFormatter(a.xaxis.get_major_locator())); a.set_xlabel("data (UTC)")
-
 for lua, px_min in LUAS.items():
     Rl = R(lua).mean()
     v = -pos(lua, f"IAU_{lua}"); d = np.linalg.norm(v, axis=1)  # lua → JUICE
@@ -63,30 +58,24 @@ for lua, px_min in LUAS.items():
             f.write(f"{sp.et2utc(ets[i], 'ISOC', 0)},{sp.et2utc(ets[j], 'ISOC', 0)},{(ets[j] - ets[i]) / 60:.0f},"
                     f"{d[m]:.0f},{px[m]:.1f},{fase[m]:.1f},{lat[m]:.1f},{lon[m]:.1f},{lat_sol[m]:.1f},{lon_sol[m]:.1f}\n")
     print(f"{lua}: {len(jan)} janela(s)")
-    titulo = f"{lua.capitalize()} – D ≈ {2 * Rl:.0f} km ({os.path.basename(MK)})"
 
-    # figura 1: distância, pixels, fase, problemas e janela
-    fig, ax = plt.subplots(5, 1, figsize=(12, 13), sharex=True, gridspec_kw={"height_ratios": [1, 1, 1, 1.4, .35]})
-    for a, y, nome, cor in zip(ax, [d, px, fase], ["distância [km]", "pixels", "fase α [°]"], ["tab:blue", "tab:orange", "tab:purple"]):
-        a.plot(datas, y, "-", c=cor, lw=.6); a.set_ylabel(nome); a.grid(alpha=.3)
+    fig, ax = plt.subplots(7, 1, figsize=(12, 17), sharex=True, gridspec_kw={"height_ratios": [1] * 5 + [1.4, .35]})
+    for a, y, nome, cor, fmt in zip(ax, [d, px, lat, lon, fase], ["distância [km]", "pixels", "lat. sub-S/C [°]", "lon. sub-S/C [°E]", "fase α [°]"],
+                                    ["tab:blue", "tab:orange", "tab:green", "tab:brown", "tab:purple"], ["-", "-", "-", ".", "-"]):
+        a.plot(datas, y, fmt, c=cor, lw=.6, ms=1.5, label="sub-nave"); a.set_ylabel(nome); a.grid(alpha=.3)
+    ax[2].plot(datas, lat_sol, "-", c="gold", lw=.8, label="subsolar"); ax[3].plot(datas, lon_sol, ".", c="gold", ms=1.5, label="subsolar")
+    ax[2].set_ylabel("latitude [°]"); ax[3].set_ylabel("longitude [°E]")
+    for a in ax[2:4]: a.legend(loc="upper right", fontsize=8, markerscale=6)
     ax[0].set_yscale("log"); ax[1].axhline(px_min, c="gray", ls="--", lw=.8); ax[1].set_ylim(bottom=0)
-    ax[2].plot(datas, fmax, "r--", lw=.8); ax[2].set_ylim(0, 180)
-    for k, mk in enumerate(prob.values()):
-        ax[3].fill_between(datas, k - .35, k + .35, where=mk, color="tab:red", alpha=.8, lw=0)
-    ax[3].set_yticks(range(len(prob)), list(prob), fontsize=8); ax[3].invert_yaxis()
-    painel_janela(ax[4], mj)
+    ax[2].axhspan(-LAT_MAX, LAT_MAX, color="tab:green", alpha=.15); ax[2].axhline(0, c="gray", lw=.6)
+    ax[3].set_ylim(0, 360); ax[3].set_yticks(range(0, 361, 90))
+    ax[4].plot(datas, fmax, "r--", lw=.8); ax[4].set_ylim(0, 180)
+    for k, m in enumerate(prob.values()):
+        ax[5].fill_between(datas, k - .35, k + .35, where=m, color="tab:red", alpha=.8, lw=0)
+    ax[5].set_yticks(range(len(prob)), list(prob), fontsize=8); ax[5].invert_yaxis()
+    ax[6].fill_between(datas, 0, 1, where=mj, color="tab:green", lw=0)
+    ax[6].set_yticks([.5], [f"JANELA (≥ {DUR_MIN // 60} min)"], fontsize=8); ax[6].set_ylim(0, 1); ax[6].set_xlim(datas[0], datas[-1])
+    ax[6].xaxis.set_major_formatter(mdates.ConciseDateFormatter(ax[6].xaxis.get_major_locator())); ax[6].set_xlabel("data (UTC)")
     for a in ax: a.grid(True, axis="x", alpha=.6)
-    ax[0].set_title(titulo)
+    ax[0].set_title(f"{lua.capitalize()} – D ≈ {2 * Rl:.0f} km ({os.path.basename(MK)})")
     fig.tight_layout(); fig.savefig(f"janelas_{lua.lower()}.png", dpi=150); plt.close(fig)
-
-    # figura 2: latitudes e longitudes (sub-nave e subsolar) e janela
-    fig, ax = plt.subplots(3, 1, figsize=(12, 9), sharex=True, gridspec_kw={"height_ratios": [1, 1, .35]})
-    ax[0].plot(datas, lat, "-", c="tab:green", lw=.8, label="sub-nave"); ax[0].plot(datas, lat_sol, "-", c="tab:orange", lw=.8, label="subsolar")
-    ax[0].axhspan(-LAT_MAX, LAT_MAX, color="tab:green", alpha=.15); ax[0].axhline(0, c="gray", lw=.6); ax[0].set_ylabel("latitude [°]")
-    ax[1].plot(datas, lon, ".", c="tab:green", ms=1.5, label="sub-nave"); ax[1].plot(datas, lon_sol, ".", c="tab:orange", ms=1.5, label="subsolar")
-    ax[1].set_ylim(0, 360); ax[1].set_yticks(range(0, 361, 90)); ax[1].set_ylabel("longitude [°E]")
-    for a in ax[:2]: a.legend(loc="upper right", fontsize=8, markerscale=6); a.grid(alpha=.3)
-    painel_janela(ax[2], mj)
-    for a in ax: a.grid(True, axis="x", alpha=.6)
-    ax[0].set_title(titulo)
-    fig.tight_layout(); fig.savefig(f"latlon_{lua.lower()}.png", dpi=150); plt.close(fig)
