@@ -14,12 +14,8 @@ LUAS = {"METIS": 3, "ADRASTEA": 2, "AMALTHEA": 10, "THEBE": 6}  # lua: pixels m√
 
 GAL = ["IO", "EUROPA", "GANYMEDE", "CALLISTO"]
 
-# carrega o MK da pasta dele, anota o caminho COMPLETO de cada kernel, e recarrega com esses caminhos
-# (com '../spk/...' relativo o SPICE se perde quando reabre arquivo depois do chdir de volta)
-cwd = os.getcwd(); os.chdir(os.path.dirname(MK)); sp.furnsh(MK)
-kernels = [os.path.abspath(sp.kdata(i, "ALL")[0]) for i in range(sp.ktotal("ALL")) if sp.kdata(i, "ALL")[1] != "META"]
-os.chdir(cwd); sp.kclear()
-for k in kernels: sp.furnsh(k)
+cwd = os.getcwd(); os.chdir(os.path.dirname(MK)); sp.furnsh(MK); ks = [os.path.abspath(sp.kdata(i, "ALL")[0]) for i in range(1, sp.ktotal("ALL"))]
+os.chdir(cwd); sp.kclear(); [sp.furnsh(k) for k in ks]  # recarrega com caminho completo
 
 IFOV = sp.gdpool("INS-28200_IFOV", 0, 1)[0]
 ets = np.arange(sp.str2et(INI), sp.str2et(FIM), PASSO)
